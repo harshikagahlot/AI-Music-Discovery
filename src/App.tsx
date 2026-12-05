@@ -9,9 +9,11 @@ import type {
   AppScreen,
   InterpretResponse,
   MusicPreferences,
+  RecommendRequest,
   RecommendResponse,
   TrackRecommendation,
 } from './types/music';
+import { fallbackInterpret, fallbackRecommend } from './shared/fallbackEngine';
 
 const DEFAULT_PREFERENCES: MusicPreferences = {
   moods: ['Peaceful'],
@@ -23,6 +25,16 @@ const DEFAULT_PREFERENCES: MusicPreferences = {
   context: '',
   restrictions: '',
 };
+
+async function parseJsonSafe<T>(res: Response): Promise<{ ok: boolean; data: T | null }> {
+  const text = await res.text();
+  if (!text) return { ok: false, data: null };
+  try {
+    return { ok: true, data: JSON.parse(text) as T };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('discover');
@@ -85,32 +97,54 @@ export default function App() {
     );
   };
 
+  const applyInterpretData = (data: InterpretResponse) => {
+    setPreferences(data.preferences);
+    setInterpretationSummary(data.interpretationSummary);
+    setInterpretSource(data.source);
+    setInterpretNotice(data.notice ?? null);
+    setRefinementHistory([]);
+    setScreen('preferences');
+  };
+
   const handleInterpretRequest = async () => {
     setIsInterpreting(true);
     setErrorMessage(null);
+    const trimmedPrompt = prompt.trim();
     try {
       const res = await fetch('/api/interpret', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: prompt.trim(),
+          prompt: trimmedPrompt,
           selectedMoodChips,
         }),
       });
-      const data = (await res.json()) as InterpretResponse & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not analyze your music request.');
+      const parsed = await parseJsonSafe<InterpretResponse & { error?: string }>(res);
+
+      if (res.status === 400 && parsed.ok && parsed.data?.error) {
+        throw new Error(parsed.data.error);
       }
-      setPreferences(data.preferences);
-      setInterpretationSummary(data.interpretationSummary);
-      setInterpretSource(data.source);
-      setInterpretNotice(data.notice ?? null);
-      setRefinementHistory([]);
-      setScreen('preferences');
+
+      if (!res.ok || !parsed.ok || !parsed.data?.preferences) {
+        const fallback = fallbackInterpret(
+          { prompt: trimmedPrompt, selectedMoodChips },
+          'AI service route was unavailable on this host — showing smart local interpretation.'
+        );
+        applyInterpretData(fallback);
+        return;
+      }
+
+      applyInterpretData(parsed.data);
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Something went wrong. Please try again.'
-      );
+      if (err instanceof Error && err.message.includes('Please describe')) {
+        setErrorMessage(err.message);
+      } else {
+        const fallback = fallbackInterpret(
+          { prompt: trimmedPrompt, selectedMoodChips },
+          'Could not reach AI service — showing smart local interpretation.'
+        );
+        applyInterpretData(fallback);
+      }
     } finally {
       setIsInterpreting(false);
     }
@@ -122,26 +156,20 @@ export default function App() {
   }): Promise<boolean> => {
     setIsRecommending(true);
     setErrorMessage(null);
-    try {
-      const res = await fetch('/api/recommend', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          originalPrompt: prompt.trim(),
-          preferences,
-          refinementInstruction: options?.refinementInstruction,
-          isPreferenceUpdate: options?.isPreferenceUpdate,
-          refinementHistory,
-          previousTracks:
-            options?.refinementInstruction || options?.isPreferenceUpdate
-              ? tracks.map((t) => ({ title: t.title, artist: t.artist }))
-              : undefined,
-        }),
-      });
-      const data = (await res.json()) as RecommendResponse & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not generate recommendations.');
-      }
+
+    const requestPayload: RecommendRequest = {
+      originalPrompt: prompt.trim(),
+      preferences,
+      refinementInstruction: options?.refinementInstruction,
+      isPreferenceUpdate: options?.isPreferenceUpdate,
+      refinementHistory,
+      previousTracks:
+        options?.refinementInstruction || options?.isPreferenceUpdate
+          ? tracks.map((t) => ({ title: t.title, artist: t.artist }))
+          : undefined,
+    };
+
+    const applyRecommendData = (data: RecommendResponse) => {
       setTracks(data.tracks);
       setVibeSummary(data.vibeSummary);
       setChangeExplanation(data.changeExplanation);
@@ -153,12 +181,34 @@ export default function App() {
       }
 
       setScreen('recommendations');
+    };
+
+    try {
+      const res = await fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestPayload),
+      });
+      const parsed = await parseJsonSafe<RecommendResponse & { error?: string }>(res);
+
+      if (!res.ok || !parsed.ok || !Array.isArray(parsed.data?.tracks)) {
+        const fallback = fallbackRecommend(
+          requestPayload,
+          'AI service route was unavailable on this host — showing curated local tracks.'
+        );
+        applyRecommendData(fallback);
+        return true;
+      }
+
+      applyRecommendData(parsed.data);
       return true;
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to load recommendations. Please retry.'
+    } catch {
+      const fallback = fallbackRecommend(
+        requestPayload,
+        'Could not reach AI service — showing curated local tracks.'
       );
-      return false;
+      applyRecommendData(fallback);
+      return true;
     } finally {
       setIsRecommending(false);
     }

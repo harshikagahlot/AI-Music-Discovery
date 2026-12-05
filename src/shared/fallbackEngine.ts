@@ -27,7 +27,6 @@ interface FallbackCatalogItem {
 }
 
 const FALLBACK_CATALOG: FallbackCatalogItem[] = [
-  // Hindi Indie & South Asian Acoustic / Drive
   {
     title: 'Alag Aasmaan',
     artist: 'Anuv Jain',
@@ -126,8 +125,6 @@ const FALLBACK_CATALOG: FallbackCatalogItem[] = [
     bpmEstimate: 108,
     baseDescription: 'Warm acoustic textures and an easy groove deliver bright, grounded positivity.',
   },
-
-  // Night Drive / Electronic / Mid-tempo Rhythm
   {
     title: 'Nightcall',
     artist: 'Kavinsky',
@@ -212,8 +209,6 @@ const FALLBACK_CATALOG: FallbackCatalogItem[] = [
     bpmEstimate: 112,
     baseDescription: 'Sunlit guitar arpeggios and crisp live drums balance calm clarity with steady forward momentum.',
   },
-
-  // Peaceful / Acoustic / Melancholic / Dreamy / Romantic
   {
     title: 'Holocene',
     artist: 'Bon Iver',
@@ -269,6 +264,34 @@ const FALLBACK_CATALOG: FallbackCatalogItem[] = [
     durationSeconds: 229,
     bpmEstimate: 103,
     baseDescription: 'Playful synth bass and crisp, bouncy percussion bring instant upbeat energy.',
+  },
+  {
+    title: 'Here Comes the Sun',
+    artist: 'The Beatles',
+    genreOrMoodLabel: 'Classic Folk Pop · Uplifting',
+    tags: ['happy', 'peaceful', 'warm', 'sunny', 'acoustic', 'familiar', 'uplifting'],
+    energy: 'Medium',
+    tempo: 'Mid-tempo',
+    vocals: 'Vocals',
+    language: 'English',
+    artworkTheme: 'acoustic',
+    durationSeconds: 185,
+    bpmEstimate: 129,
+    baseDescription: 'Bright acoustic guitar arpeggios and warm harmonies deliver an effortless mood lift.',
+  },
+  {
+    title: 'Sunday Morning',
+    artist: 'Maroon 5',
+    genreOrMoodLabel: 'Pop Soul · Warm',
+    tags: ['happy', 'romantic', 'peaceful', 'groove', 'warm', 'familiar'],
+    energy: 'Medium',
+    tempo: 'Mid-tempo',
+    vocals: 'Vocals',
+    language: 'English',
+    artworkTheme: 'acoustic',
+    durationSeconds: 244,
+    bpmEstimate: 88,
+    baseDescription: 'Warm jazz-inflected keys and an easygoing bounce make this feel bright and relaxed.',
   },
   {
     title: 'Japanese Denim',
@@ -341,34 +364,6 @@ const FALLBACK_CATALOG: FallbackCatalogItem[] = [
     baseDescription: 'Warm vocal chops and buoyant tropical-leaning synths keep the mood light and moving.',
   },
   {
-    title: 'River Flows in You',
-    artist: 'Yiruma',
-    genreOrMoodLabel: 'Acoustic Piano · Instrumental',
-    tags: ['peaceful', 'romantic', 'focused', 'instrumental', 'study', 'piano', 'no vocals'],
-    energy: 'Low',
-    tempo: 'Slow',
-    vocals: 'Instrumental',
-    language: 'Instrumental',
-    artworkTheme: 'rainy',
-    durationSeconds: 188,
-    bpmEstimate: 72,
-    baseDescription: 'Flowing piano melodies provide gentle structure for studying, reading, or unwinding.',
-  },
-  {
-    title: 'Motion Picture Soundtrack',
-    artist: 'Radiohead',
-    genreOrMoodLabel: 'Art Rock · Melancholic',
-    tags: ['melancholic', 'dreamy', 'rainy', 'sad', 'emotional', 'night'],
-    energy: 'Low',
-    tempo: 'Slow',
-    vocals: 'Soft vocals',
-    language: 'English',
-    artworkTheme: 'rainy',
-    durationSeconds: 200,
-    bpmEstimate: 70,
-    baseDescription: 'Harp swells and aching vocals capture quiet, cinematic melancholy.',
-  },
-  {
     title: 'Get Lucky',
     artist: 'Daft Punk feat. Pharrell Williams',
     genreOrMoodLabel: 'Nu-Disco · Funk Pop',
@@ -407,15 +402,13 @@ function detectPreferencesFromText(prompt: string, selectedMoodChips: string[]):
     moods.add('Balanced');
   }
 
-  // Energy
   let energy: EnergyLevel = 'Medium';
-  if (/(workout|gym|energetic|high energy|intense|party|pump|fast)/.test(lower)) {
-    energy = 'High';
+  if (/(workout|gym|energetic|high energy|intense|party|pump|fast|happy)/.test(lower)) {
+    energy = moods.has('Happy') && !/(workout|gym|energetic|intense|party|pump|fast)/.test(lower) ? 'Medium' : 'High';
   } else if (/(peaceful|calm|sleep|quiet|melancholic|soft|gentle|ambient|slow)/.test(lower) && !/(not too slow|rhythm|upbeat|groove|beat)/.test(lower)) {
     energy = 'Low';
   }
 
-  // Tempo
   let tempo: TempoLevel = 'Mid-tempo';
   if (/(upbeat|fast|high tempo|dance|workout|running)/.test(lower)) {
     tempo = 'Upbeat';
@@ -425,7 +418,6 @@ function detectPreferencesFromText(prompt: string, selectedMoodChips: string[]):
     tempo = 'Slow';
   }
 
-  // Vocals
   let vocals: VocalsPreference = 'Any';
   if (/(no vocals|instrumental|without lyrics|no lyrics|purely instrumental)/.test(lower)) {
     vocals = 'Instrumental';
@@ -435,7 +427,6 @@ function detectPreferencesFromText(prompt: string, selectedMoodChips: string[]):
     vocals = 'Vocals';
   }
 
-  // Language / Genre detection
   let languageOrRegion = '';
   let genre = 'Indie & Alternative';
 
@@ -462,20 +453,20 @@ function detectPreferencesFromText(prompt: string, selectedMoodChips: string[]):
     genre = 'R&B & Soul';
   } else if (lower.includes('rock')) {
     genre = 'Indie Rock';
+  } else if (moods.has('Happy')) {
+    genre = 'Indie Pop & Groove';
   } else if (moods.has('Dreamy')) {
     genre = 'Dream Pop & Ambient';
   } else if (moods.has('Energetic')) {
     genre = 'Indie Electronic & Pop';
   }
 
-  // Context
   let context = '';
   if (/(long drive|night drive|road trip|driving|drive)/.test(lower)) context = 'Driving';
   else if (/(study|studying|work|coding|focus)/.test(lower)) context = 'Focus & Study';
   else if (/(workout|gym|run|running)/.test(lower)) context = 'Workout';
   else if (/(sleep|bed|unwind|evening|rain)/.test(lower)) context = 'Unwinding';
 
-  // Restrictions
   let restrictions = '';
   if (lower.includes('not too slow')) restrictions = 'Avoid overly slow tracks';
   else if (lower.includes('no vocals') || lower.includes('no lyrics')) restrictions = 'No vocals';
@@ -511,7 +502,6 @@ export function fallbackRecommend(req: RecommendRequest, notice?: string): Recom
   const combinedText = `${originalPrompt} ${preferences.genre} ${preferences.languageOrRegion ?? ''} ${preferences.context ?? ''} ${refinementInstruction ?? ''}`.toLowerCase();
   const prevSet = new Set(previousTracks.map((t) => `${t.title.toLowerCase()}::${t.artist.toLowerCase()}`));
 
-  // Apply refinement shifts locally if fallback is active
   let targetEnergy = preferences.energy;
   let targetTempo = preferences.tempo;
   let targetVocals = preferences.vocals;
@@ -531,12 +521,10 @@ export function fallbackRecommend(req: RecommendRequest, notice?: string): Recom
   const scored = FALLBACK_CATALOG.map((item) => {
     let score = 0;
 
-    // Avoid repeating previous tracks during refinement when possible
     if (prevSet.has(`${item.title.toLowerCase()}::${item.artist.toLowerCase()}`)) {
       score -= 12;
     }
 
-    // Mood & keyword matching
     for (const m of preferences.moods) {
       if (item.tags.includes(m.toLowerCase())) score += 5;
     }
@@ -544,7 +532,6 @@ export function fallbackRecommend(req: RecommendRequest, notice?: string): Recom
       if (combinedText.includes(tag)) score += 3;
     }
 
-    // Language match
     if (preferences.languageOrRegion && item.language.toLowerCase().includes(preferences.languageOrRegion.toLowerCase())) {
       score += 10;
     }
@@ -552,11 +539,9 @@ export function fallbackRecommend(req: RecommendRequest, notice?: string): Recom
       score += 10;
     }
 
-    // Energy & tempo match
     if (item.energy === targetEnergy) score += 4;
     if (item.tempo === targetTempo) score += 4;
 
-    // Vocals match
     if (targetVocals === 'Instrumental') {
       if (item.vocals === 'Instrumental') score += 10;
       else score -= 8;
@@ -566,12 +551,10 @@ export function fallbackRecommend(req: RecommendRequest, notice?: string): Recom
       if (item.vocals !== 'Instrumental') score += 3;
     }
 
-    // Acoustic preference in refinement
     if (refineLower.includes('acoustic') && item.tags.includes('acoustic')) {
       score += 8;
     }
 
-    // Different genre nudge
     if (refineLower.includes('different genre') && !item.genreOrMoodLabel.toLowerCase().includes(preferences.genre.toLowerCase())) {
       score += 4;
     }
